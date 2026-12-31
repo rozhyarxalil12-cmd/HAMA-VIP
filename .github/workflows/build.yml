@@ -1,0 +1,139 @@
+name: Build dylib
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write source
+        run: |
+          cat > Tweak.m <<'END_OF_SOURCE'
+          #import <UIKit/UIKit.h>
+          #import <QuartzCore/QuartzCore.h>
+          #import <dlfcn.h>
+          #import <mach-o/getsect.h>
+          #import <mach-o/loader.h>
+
+          // logo.png embedded in the dylib at build time
+          static UIImage *HVLogo(void) {
+              Dl_info info;
+              if (!dladdr((const void *)&HVLogo, &info)) return nil;
+              unsigned long size = 0;
+              uint8_t *bytes = getsectiondata((const struct mach_header_64 *)info.dli_fbase,
+                                              "__DATA", "__logo", &size);
+              return bytes ? [UIImage imageWithData:[NSData dataWithBytes:bytes length:size]] : nil;
+          }
+
+          static UIColor *HVColor(int r, int g, int b) {
+              return [UIColor colorWithRed:r/255.0 green:g/255.0 blue:b/255.0 alpha:1];
+          }
+
+          @interface HVBanner : UIControl
+          @end
+
+          @implementation HVBanner {
+              CAGradientLayer *_bg;
+              UIImageView *_logo;
+              UILabel *_title;
+          }
+          - (instancetype)initWithFrame:(CGRect)frame {
+              if ((self = [super initWithFrame:frame])) {
+                  _bg = [CAGradientLayer layer];
+                  _bg.colors = @[(id)HVColor(95,22,22).CGColor,
+                                 (id)HVColor(164,38,38).CGColor,
+                                 (id)HVColor(55,12,12).CGColor];
+                  _bg.startPoint = CGPointMake(0, 0);
+                  _bg.endPoint = CGPointMake(1, 1);
+                  _bg.borderColor = HVColor(205,55,52).CGColor;
+                  _bg.borderWidth = 3;
+                  [self.layer addSublayer:_bg];
+
+                  _logo = [[UIImageView alloc] initWithImage:HVLogo()];
+                  _logo.contentMode = UIViewContentModeScaleAspectFill;
+                  _logo.clipsToBounds = YES;
+                  _logo.layer.borderColor = HVColor(215,70,65).CGColor;
+                  _logo.layer.borderWidth = 3;
+                  [self addSubview:_logo];
+
+                  _title = [UILabel new];
+                  _title.text = @"HAMA-VIP";
+                  _title.textColor = UIColor.whiteColor;
+                  _title.font = [UIFont systemFontOfSize:26 weight:UIFontWeightBold];
+                  _title.layer.shadowOpacity = 0.5;
+                  _title.layer.shadowOffset = CGSizeMake(0, 3);
+                  [self addSubview:_title];
+
+                  [self addTarget:self action:@selector(openTelegram)
+                 forControlEvents:UIControlEventTouchUpInside];
+              }
+              return self;
+          }
+          - (void)layoutSubviews {
+              [super layoutSubviews];
+              CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
+              _bg.frame = self.bounds;
+              _bg.cornerRadius = h / 2;
+              _logo.frame = CGRectMake(14, 10, h - 20, h - 20);
+              _logo.layer.cornerRadius = (h - 20) / 2;
+              _title.frame = CGRectMake(h + 14, 0, w - h - 28, h);
+          }
+          - (void)openTelegram {
+              [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://t.me/hama_vip1"]
+                                               options:@{} completionHandler:nil];
+          }
+          @end
+
+          static UIWindow *HVWindow(void) {
+              for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+                  if (![scene isKindOfClass:UIWindowScene.class]) continue;
+                  for (UIWindow *win in ((UIWindowScene *)scene).windows)
+                      if (win.isKeyWindow) return win;
+              }
+              return nil;
+          }
+
+          static void HVShow(void) {
+              static BOOL shown = NO;
+              UIWindow *win = HVWindow();
+              if (shown || !win) return;
+              shown = YES;
+
+              CGFloat w = MIN(win.bounds.size.width - 32, 360);
+              CGFloat x = (win.bounds.size.width - w) / 2;
+              CGFloat y = win.safeAreaInsets.top + 8;
+              HVBanner *banner = [[HVBanner alloc] initWithFrame:CGRectMake(x, -110, w, 96)];
+              [win addSubview:banner];
+
+              [UIView animateWithDuration:0.5 animations:^{
+                  banner.frame = CGRectMake(x, y, w, 96);
+              }];
+              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+                  [UIView animateWithDuration:0.4 animations:^{
+                      banner.frame = CGRectMake(x, -110, w, 96);
+                  } completion:^(BOOL done) { [banner removeFromSuperview]; }];
+              });
+          }
+
+          __attribute__((constructor)) static void HVInit(void) {
+              [NSNotificationCenter.defaultCenter
+                  addObserverForName:UIApplicationDidBecomeActiveNotification
+                  object:nil queue:NSOperationQueue.mainQueue
+                  usingBlock:^(NSNotification *n) {
+                      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC),
+                                     dispatch_get_main_queue(), ^{ HVShow(); });
+                  }];
+          }
+          END_OF_SOURCE
+      - name: Compile
+        run: |
+          LOGO=""
+          if [ -f logo.png ]; then LOGO="-Wl,-sectcreate,__DATA,__logo,logo.png"; fi
+          xcrun -sdk iphoneos clang -arch arm64 -miphoneos-version-min=14.0 \
+            -dynamiclib -fobjc-arc \
+            -framework Foundation -framework UIKit -framework QuartzCore \
+            $LOGO -install_name @executable_path/HamaVIP.dylib \
+            Tweak.m -o HamaVIP.dylib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HamaVIP
+          path: HamaVIP.dylib
