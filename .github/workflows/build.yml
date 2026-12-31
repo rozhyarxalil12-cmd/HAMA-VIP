@@ -58,7 +58,7 @@ jobs:
                   _title = [UILabel new];
                   _title.text = @"HAMA-VIP";
                   _title.textColor = UIColor.whiteColor;
-                  _title.font = [UIFont systemFontOfSize:26 weight:UIFontWeightBold];
+                  _title.font = [UIFont systemFontOfSize:19 weight:UIFontWeightBold];
                   _title.layer.shadowOpacity = 0.5;
                   _title.layer.shadowOffset = CGSizeMake(0, 3);
                   [self addSubview:_title];
@@ -73,9 +73,9 @@ jobs:
               CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
               _bg.frame = self.bounds;
               _bg.cornerRadius = h / 2;
-              _logo.frame = CGRectMake(14, 10, h - 20, h - 20);
-              _logo.layer.cornerRadius = (h - 20) / 2;
-              _title.frame = CGRectMake(h + 14, 0, w - h - 28, h);
+              _logo.frame = CGRectMake(8, 7, h - 14, h - 14);
+              _logo.layer.cornerRadius = (h - 14) / 2;
+              _title.frame = CGRectMake(h + 4, 0, w - h - 14, h);
           }
           - (void)openTelegram {
               [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://t.me/hama_vip1"]
@@ -98,20 +98,16 @@ jobs:
               if (shown || !win) return;
               shown = YES;
 
-              CGFloat w = MIN(win.bounds.size.width - 32, 360);
+              CGFloat w = MIN(win.bounds.size.width - 32, 220);
               CGFloat x = (win.bounds.size.width - w) / 2;
               CGFloat y = win.safeAreaInsets.top + 8;
-              HVBanner *banner = [[HVBanner alloc] initWithFrame:CGRectMake(x, -110, w, 96)];
+              HVBanner *banner = [[HVBanner alloc] initWithFrame:CGRectMake(x, -90, w, 60)];
+              banner.layer.zPosition = 9999;
               [win addSubview:banner];
 
               [UIView animateWithDuration:0.5 animations:^{
-                  banner.frame = CGRectMake(x, y, w, 96);
+                  banner.frame = CGRectMake(x, y, w, 60);
               }];
-              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-                  [UIView animateWithDuration:0.4 animations:^{
-                      banner.frame = CGRectMake(x, -110, w, 96);
-                  } completion:^(BOOL done) { [banner removeFromSuperview]; }];
-              });
           }
 
           __attribute__((constructor)) static void HVInit(void) {
